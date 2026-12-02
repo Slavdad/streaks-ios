@@ -66,7 +66,7 @@ struct StreaksWidget: Widget {
             StreaksWidgetView(entry: entry)
                 .containerBackground(.fill.tertiary, for: .widget)
         }
-        .configurationDisplayName("Стрики")
+        .configurationDisplayName("Streaks")
         .description("Отмечайте привычки прямо с экрана.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }

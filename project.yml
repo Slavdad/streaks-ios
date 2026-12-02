@@ -23,7 +23,7 @@ targets:
     info:
       path: Streaks/Info.plist
       properties:
-        CFBundleDisplayName: Стрики
+        CFBundleDisplayName: Streaks
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
   StreaksWidget:
@@ -38,7 +38,7 @@ targets:
     info:
       path: StreaksWidget/Info.plist
       properties:
-        CFBundleDisplayName: Стрики
+        CFBundleDisplayName: Streaks
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
 schemes:
