@@ -1,0 +1,54 @@
+import SwiftUI
+
+@main
+struct StreaksApp: App {
+    @StateObject private var store = HabitViewModel()
+    @Environment(\.scenePhase) private var phase
+
+    var body: some Scene {
+        WindowGroup {
+            ContentView()
+                .environmentObject(store)
+                .onChange(of: phase) { _, new in
+                    if new == .active { store.reload() } // виджет мог изменить данные
+                }
+        }
+    }
+}
+
+final class HabitViewModel: ObservableObject {
+    @Published var habits: [Habit] = HabitStorage.load()
+
+    func reload() { habits = HabitStorage.load() }
+
+    func add(name: String, emoji: String) {
+        habits.append(Habit(name: name, emoji: emoji.isEmpty ? "🔥" : emoji))
+        HabitStorage.save(habits)
+    }
+
+    func toggle(_ habit: Habit) {
+        HabitStorage.toggle(id: habit.id)
+        reload()
+    }
+
+    func delete(at offsets: IndexSet) {
+        habits.remove(atOffsets: offsets)
+        HabitStorage.save(habits)
+    }
+
+    func exportJSON() -> String {
+        let enc = JSONEncoder()
+        enc.outputFormatting = [.prettyPrinted, .sortedKeys]
+        guard let data = try? enc.encode(habits) else { return "[]" }
+        return String(data: data, encoding: .utf8) ?? "[]"
+    }
+
+    @discardableResult
+    func importJSON(_ text: String) -> Bool {
+        guard let data = text.data(using: .utf8),
+              let items = try? JSONDecoder().decode([Habit].self, from: data) else { return false }
+        habits = items
+        HabitStorage.save(habits)
+        return true
+    }
+}

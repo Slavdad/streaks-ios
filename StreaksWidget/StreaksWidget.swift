@@ -1,0 +1,73 @@
+import WidgetKit
+import SwiftUI
+import AppIntents
+
+struct StreakEntry: TimelineEntry {
+    let date: Date
+    let habits: [Habit]
+}
+
+struct Provider: TimelineProvider {
+    func placeholder(in context: Context) -> StreakEntry {
+        StreakEntry(date: Date(), habits: [Habit(name: "Читать", emoji: "📚", days: [DayKey.key(Date())])])
+    }
+
+    func getSnapshot(in context: Context, completion: @escaping (StreakEntry) -> Void) {
+        completion(StreakEntry(date: Date(), habits: HabitStorage.load()))
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<StreakEntry>) -> Void) {
+        let entry = StreakEntry(date: Date(), habits: HabitStorage.load())
+        // Обновляем сразу после полуночи, чтобы кружки сбросились на новый день.
+        let nextMidnight = Calendar.current.startOfDay(for: Date()).addingTimeInterval(86_400 + 60)
+        completion(Timeline(entries: [entry], policy: .after(nextMidnight)))
+    }
+}
+
+struct StreaksWidgetView: View {
+    @Environment(\.widgetFamily) var family
+    let entry: StreakEntry
+
+    var body: some View {
+        let limit = family == .systemSmall ? 2 : 3
+        let items = Array(entry.habits.prefix(limit))
+
+        if items.isEmpty {
+            Text("Добавьте привычку в приложении")
+                .font(.footnote).multilineTextAlignment(.center)
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(items) { habit in
+                    HStack(spacing: 8) {
+                        Text(habit.emoji)
+                        VStack(alignment: .leading, spacing: 0) {
+                            if family != .systemSmall { Text(habit.name).font(.subheadline).lineLimit(1) }
+                            Text("🔥 \(habit.currentStreak)").font(.caption.bold()).foregroundStyle(.orange)
+                        }
+                        Spacer(minLength: 0)
+                        Button(intent: ToggleHabitIntent(habitID: habit.id.uuidString)) {
+                            Image(systemName: habit.isDone() ? "checkmark.circle.fill" : "circle")
+                                .font(.title2)
+                                .foregroundStyle(habit.isDone() ? .orange : .secondary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+        }
+    }
+}
+
+@main
+struct StreaksWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "StreaksWidget", provider: Provider()) { entry in
+            StreaksWidgetView(entry: entry)
+                .containerBackground(.fill.tertiary, for: .widget)
+        }
+        .configurationDisplayName("Стрики")
+        .description("Отмечайте привычки прямо с экрана.")
+        .supportedFamilies([.systemSmall, .systemMedium])
+    }
+}
