@@ -2,7 +2,11 @@ import Foundation
 import WidgetKit
 import AppIntents
 
-let appGroupID = "group.com.streaksfree.app"
+/// AltStore при подписи переименовывает App Group и подставляет новое имя в ALTAppGroups.
+/// Поэтому имя берём из Info.plist, а константа остаётся запасной.
+let appGroupID: String =
+    (Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String])?.first
+    ?? "group.com.streaksfree.app"
 
 struct Habit: Identifiable, Codable, Equatable {
     var id = UUID()

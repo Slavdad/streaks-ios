@@ -24,6 +24,7 @@ targets:
       path: Streaks/Info.plist
       properties:
         CFBundleDisplayName: Streaks
+        ALTAppGroups: [group.com.streaksfree.app]
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
   StreaksWidget:
@@ -39,6 +40,7 @@ targets:
       path: StreaksWidget/Info.plist
       properties:
         CFBundleDisplayName: Streaks
+        ALTAppGroups: [group.com.streaksfree.app]
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
 schemes:
