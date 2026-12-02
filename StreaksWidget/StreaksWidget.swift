@@ -40,9 +40,15 @@ struct StreaksWidgetView: View {
                 ForEach(items) { habit in
                     HStack(spacing: 8) {
                         Text(habit.emoji)
-                        VStack(alignment: .leading, spacing: 0) {
+                        VStack(alignment: .leading, spacing: 2) {
                             if family != .systemSmall { Text(habit.name).font(.subheadline).lineLimit(1) }
-                            Text("🔥 \(habit.currentStreak)").font(.caption.bold()).foregroundStyle(.orange)
+                            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                                Text("\(habit.currentStreak)")
+                                    .font(.system(size: 22, weight: .black, design: .rounded))
+                                    .foregroundStyle(.orange)
+                                Text(daysWord(habit.currentStreak)).font(.caption2).foregroundStyle(.secondary)
+                            }
+                            ProgressView(value: habit.progress).tint(.orange)
                         }
                         Spacer(minLength: 0)
                         Button(intent: ToggleHabitIntent(habitID: habit.id.uuidString)) {

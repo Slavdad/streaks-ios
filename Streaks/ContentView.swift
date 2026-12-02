@@ -14,7 +14,11 @@ struct ContentView: View {
                 } else {
                     List {
                         ForEach(store.habits) { habit in
-                            HabitRow(habit: habit)
+                            ZStack {
+                                NavigationLink(destination: HabitDetailView(id: habit.id)) { EmptyView() }
+                                    .opacity(0)
+                                HabitRow(habit: habit)
+                            }
                         }
                         .onDelete(perform: store.delete)
                     }
@@ -35,20 +39,46 @@ struct ContentView: View {
     }
 }
 
+/// Кольцо: в центре число дней стрика, дуга показывает путь до следующей вехи.
+struct StreakRing: View {
+    let streak: Int
+    let progress: Double
+    var size: CGFloat = 68
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(Color.gray.opacity(0.2), lineWidth: size * 0.11)
+            Circle()
+                .trim(from: 0, to: max(progress, 0.02))
+                .stroke(Color.orange, style: StrokeStyle(lineWidth: size * 0.11, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            VStack(spacing: -2) {
+                Text("\(streak)")
+                    .font(.system(size: size * 0.36, weight: .black, design: .rounded))
+                    .minimumScaleFactor(0.6)
+                Text(daysWord(streak))
+                    .font(.system(size: size * 0.16))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(width: size, height: size)
+    }
+}
+
 struct HabitRow: View {
     @EnvironmentObject var store: HabitViewModel
     let habit: Habit
 
     var body: some View {
-        HStack(spacing: 12) {
-            Text(habit.emoji).font(.largeTitle)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(habit.name).font(.headline)
-                Text("🔥 \(habit.currentStreak) · рекорд \(habit.bestStreak)")
-                    .font(.subheadline).foregroundStyle(.secondary)
+        HStack(spacing: 14) {
+            StreakRing(streak: habit.currentStreak, progress: habit.progress)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("\(habit.emoji) \(habit.name)").font(.headline)
+                Text("🎯 до \(habit.nextMilestone) \(daysWord(habit.nextMilestone)): ещё \(habit.daysToNext)")
+                    .font(.footnote).foregroundStyle(.secondary)
                 WeekDots(habit: habit)
             }
-            Spacer()
+            Spacer(minLength: 0)
             Button {
                 store.toggle(habit)
                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
@@ -72,6 +102,109 @@ struct WeekDots: View {
                 Circle()
                     .fill(habit.isDone(on: date) ? Color.orange : Color.gray.opacity(0.25))
                     .frame(width: 9, height: 9)
+            }
+        }
+    }
+}
+
+struct HabitDetailView: View {
+    @EnvironmentObject var store: HabitViewModel
+    let id: UUID
+
+    private var habit: Habit? { store.habits.first { $0.id == id } }
+
+    var body: some View {
+        if let habit {
+            ScrollView {
+                VStack(spacing: 22) {
+                    StreakRing(streak: habit.currentStreak, progress: habit.progress, size: 190)
+                        .padding(.top, 12)
+
+                    VStack(spacing: 4) {
+                        Text(habit.level).font(.title2.bold())
+                        Text("До \(habit.nextMilestone) \(daysWord(habit.nextMilestone)) осталось \(habit.daysToNext)")
+                            .foregroundStyle(.secondary)
+                        ProgressView(value: habit.progress).tint(.orange).padding(.horizontal, 40).padding(.top, 6)
+                    }
+
+                    HStack(spacing: 12) {
+                        StatCard(title: "Сейчас", value: "\(habit.currentStreak)")
+                        StatCard(title: "Рекорд", value: "\(habit.bestStreak)")
+                        StatCard(title: "Всего дней", value: "\(habit.totalDays)")
+                    }
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Последние 5 недель").font(.headline)
+                        CalendarGrid(habit: habit)
+                    }
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Награды").font(.headline)
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 70))], spacing: 8) {
+                            ForEach(Milestones.all.prefix(8), id: \.self) { m in
+                                let got = habit.bestStreak >= m
+                                Text(got ? "🏆 \(m)" : "🔒 \(m)")
+                                    .font(.subheadline.bold())
+                                    .padding(.vertical, 6).frame(maxWidth: .infinity)
+                                    .background(got ? Color.orange.opacity(0.25) : Color.gray.opacity(0.15))
+                                    .clipShape(Capsule())
+                            }
+                        }
+                    }
+
+                    Button {
+                        store.toggle(habit)
+                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    } label: {
+                        Label(habit.isDone() ? "Сегодня выполнено" : "Отметить сегодня",
+                              systemImage: habit.isDone() ? "checkmark.circle.fill" : "circle")
+                            .font(.headline).frame(maxWidth: .infinity).padding()
+                            .background(habit.isDone() ? Color.orange : Color.orange.opacity(0.2))
+                            .foregroundStyle(habit.isDone() ? .white : .orange)
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                    }
+                }
+                .padding()
+            }
+            .navigationTitle("\(habit.emoji) \(habit.name)")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+}
+
+struct StatCard: View {
+    let title: String
+    let value: String
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(value).font(.system(size: 28, weight: .black, design: .rounded))
+            Text(title).font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity).padding(.vertical, 12)
+        .background(Color.gray.opacity(0.12))
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+    }
+}
+
+/// 35 дней (5 недель), последний ряд заканчивается сегодняшним днём.
+struct CalendarGrid: View {
+    let habit: Habit
+    var body: some View {
+        let cal = Calendar.current
+        let dates = (0..<35).map { cal.date(byAdding: .day, value: $0 - 34, to: Date())! }
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 7), spacing: 6) {
+            ForEach(dates, id: \.self) { date in
+                let done = habit.isDone(on: date)
+                let isToday = cal.isDateInToday(date)
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(done ? Color.orange : Color.gray.opacity(0.2))
+                    .aspectRatio(1, contentMode: .fit)
+                    .overlay(
+                        Text("\(cal.component(.day, from: date))")
+                            .font(.caption2).foregroundStyle(done ? .white : .secondary)
+                    )
+                    .overlay(RoundedRectangle(cornerRadius: 6)
+                        .stroke(isToday ? Color.primary : .clear, lineWidth: 1.5))
             }
         }
     }

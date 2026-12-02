@@ -59,6 +59,52 @@ extension Habit {
     }
 }
 
+/// Вехи стрика: к ним показывается прогресс.
+enum Milestones {
+    static let all = [3, 7, 14, 30, 60, 100, 200, 365, 500, 1000]
+}
+
+/// «1 день», «2 дня», «5 дней».
+func daysWord(_ n: Int) -> String {
+    let m100 = n % 100, m10 = n % 10
+    if (11...14).contains(m100) { return "дней" }
+    switch m10 {
+    case 1: return "день"
+    case 2, 3, 4: return "дня"
+    default: return "дней"
+    }
+}
+
+extension Habit {
+    var totalDays: Int { days.count }
+
+    var nextMilestone: Int {
+        Milestones.all.first { $0 > currentStreak } ?? ((currentStreak / 1000) + 1) * 1000
+    }
+    var previousMilestone: Int { Milestones.all.last { $0 <= currentStreak } ?? 0 }
+    var daysToNext: Int { nextMilestone - currentStreak }
+
+    /// 0...1: доля пути от прошлой вехи до следующей.
+    var progress: Double {
+        let span = nextMilestone - previousMilestone
+        return span > 0 ? Double(currentStreak - previousMilestone) / Double(span) : 1
+    }
+
+    var level: String {
+        switch currentStreak {
+        case 0: return "Старт"
+        case 1..<3: return "Разгон"
+        case 3..<7: return "Втягиваюсь"
+        case 7..<14: return "Неделя"
+        case 14..<30: return "Привычка"
+        case 30..<60: return "Месяц"
+        case 60..<100: return "Железная воля"
+        case 100..<365: return "Сотня"
+        default: return "Легенда"
+        }
+    }
+}
+
 enum HabitStorage {
     static var defaults: UserDefaults { UserDefaults(suiteName: appGroupID) ?? .standard }
 
