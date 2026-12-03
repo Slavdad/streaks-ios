@@ -111,6 +111,7 @@ struct StreakRing: View {
     let streak: Int
     let progress: Double
     var size: CGFloat = 68
+    var unit: String? = nil
 
     var body: some View {
         ZStack {
@@ -126,7 +127,7 @@ struct StreakRing: View {
                     .minimumScaleFactor(0.6)
                     .contentTransition(.numericText(value: Double(streak)))
                     .animation(.spring(response: 0.5, dampingFraction: 0.7), value: streak)
-                Text(daysWord(streak))
+                Text(unit ?? daysWord(streak))
                     .font(.system(size: size * 0.16))
                     .foregroundStyle(.secondary)
             }
@@ -141,11 +142,13 @@ struct HabitRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            StreakRing(streak: habit.currentStreak, progress: habit.progress)
+            StreakRing(streak: habit.currentStreak, progress: habit.progress,
+                       unit: habit.unit(habit.currentStreak))
             VStack(alignment: .leading, spacing: 4) {
                 Text("\(habit.emoji) \(habit.name)").font(.headline)
-                Text("🎯 до \(habit.nextMilestone) \(daysWord(habit.nextMilestone)): ещё \(habit.daysToNext)")
+                Text("🎯 до \(habit.nextMilestone) \(habit.unit(habit.nextMilestone)): ещё \(habit.daysToNext)")
                     .font(.footnote).foregroundStyle(.secondary)
+                Text(habit.scheduleText).font(.caption2).foregroundStyle(.secondary)
                 WeekDots(habit: habit)
             }
             Spacer(minLength: 0)
@@ -180,6 +183,7 @@ struct WeekDots: View {
 struct HabitDetailView: View {
     @EnvironmentObject var store: HabitViewModel
     let id: UUID
+    @State private var showEdit = false
 
     private var habit: Habit? { store.habits.first { $0.id == id } }
 
@@ -187,13 +191,15 @@ struct HabitDetailView: View {
         if let habit {
             ScrollView {
                 VStack(spacing: 22) {
-                    StreakRing(streak: habit.currentStreak, progress: habit.progress, size: 190)
+                    StreakRing(streak: habit.currentStreak, progress: habit.progress, size: 190,
+                               unit: habit.unit(habit.currentStreak))
                         .padding(.top, 12)
 
                     VStack(spacing: 4) {
                         Text(habit.level).font(.title2.bold())
-                        Text("До \(habit.nextMilestone) \(daysWord(habit.nextMilestone)) осталось \(habit.daysToNext)")
+                        Text("До \(habit.nextMilestone) \(habit.unit(habit.nextMilestone)) осталось \(habit.daysToNext)")
                             .foregroundStyle(.secondary)
+                        Text(habit.scheduleText).font(.footnote).foregroundStyle(.secondary)
                         ProgressView(value: habit.progress).tint(.orange).padding(.horizontal, 40).padding(.top, 6)
                     }
 
@@ -237,6 +243,12 @@ struct HabitDetailView: View {
             }
             .navigationTitle("\(habit.emoji) \(habit.name)")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Изменить") { showEdit = true }
+                }
+            }
+            .sheet(isPresented: $showEdit) { AddHabitView(editing: habit) }
         }
     }
 }
@@ -279,31 +291,86 @@ struct CalendarGrid: View {
     }
 }
 
+/// Создание и редактирование привычки. Периодичность можно менять в любой момент:
+/// отметки не теряются, стрик пересчитывается по новым правилам.
 struct AddHabitView: View {
     @EnvironmentObject var store: HabitViewModel
     @Environment(\.dismiss) private var dismiss
-    @State private var name = ""
-    @State private var emoji = "💪"
+    let editing: Habit?
+    @State private var name: String
+    @State private var emoji: String
+    @State private var schedule: Schedule
+
+    init(editing: Habit? = nil) {
+        self.editing = editing
+        _name = State(initialValue: editing?.name ?? "")
+        _emoji = State(initialValue: editing?.emoji ?? "💪")
+        _schedule = State(initialValue: editing?.schedule ?? Schedule())
+    }
 
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Название (например, Читать)", text: $name)
-                TextField("Эмодзи", text: $emoji)
+                Section {
+                    TextField("Название (например, Читать)", text: $name)
+                    TextField("Эмодзи", text: $emoji)
+                }
+                Section("Как часто отмечать") {
+                    Picker("Периодичность", selection: $schedule.kind) {
+                        Text("Каждый день").tag(Schedule.Kind.daily)
+                        Text("По дням недели").tag(Schedule.Kind.weekdays)
+                        Text("Раз в несколько дней").tag(Schedule.Kind.everyN)
+                    }
+                    if schedule.kind == .weekdays {
+                        HStack(spacing: 6) {
+                            ForEach(Schedule.weekdayOrder, id: \.self) { d in
+                                let on = schedule.weekdays.contains(d)
+                                Button {
+                                    if on { schedule.weekdays.remove(d) } else { schedule.weekdays.insert(d) }
+                                } label: {
+                                    Text(Schedule.weekdayNames[d] ?? "")
+                                        .font(.footnote.bold())
+                                        .frame(maxWidth: .infinity).padding(.vertical, 8)
+                                        .background(on ? Color.orange : Color.gray.opacity(0.2))
+                                        .foregroundStyle(on ? .white : .primary)
+                                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                    if schedule.kind == .everyN {
+                        Stepper("Каждые \(schedule.interval) \(daysWord(schedule.interval))",
+                                value: $schedule.interval, in: 2...14)
+                    }
+                }
+                Section {
+                    Text(editing == nil
+                         ? "Стрик не прервётся, пока вы отмечаетесь по этому расписанию."
+                         : "Отметки сохранятся. Стрик пересчитается по новому расписанию.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
             }
-            .navigationTitle("Новая привычка")
+            .navigationTitle(editing == nil ? "Новая привычка" : "Изменить привычку")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Добавить") {
-                        store.add(name: name.trimmingCharacters(in: .whitespaces), emoji: String(emoji.prefix(2)))
+                    Button(editing == nil ? "Добавить" : "Сохранить") {
+                        let n = name.trimmingCharacters(in: .whitespaces)
+                        let e = String(emoji.prefix(2))
+                        if let editing {
+                            store.update(id: editing.id, name: n, emoji: e, schedule: schedule)
+                        } else {
+                            store.add(name: n, emoji: e, schedule: schedule)
+                        }
                         dismiss()
                     }
-                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty
+                              || (schedule.kind == .weekdays && schedule.weekdays.isEmpty))
                 }
             }
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.large])
     }
 }
 

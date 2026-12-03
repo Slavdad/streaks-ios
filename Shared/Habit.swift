@@ -14,6 +14,34 @@ struct Habit: Identifiable, Codable, Equatable {
     var emoji: String
     /// Даты отметок в формате yyyy-MM-dd. Стрик считается из них, а не хранится числом.
     var days: Set<String> = []
+    /// Как часто нужно отмечать. Меняется в любой момент, стрик пересчитывается по датам.
+    var schedule = Schedule()
+
+    enum CodingKeys: String, CodingKey { case id, name, emoji, days, schedule }
+}
+
+/// Периодичность: каждый день, по дням недели или раз в N дней.
+struct Schedule: Codable, Equatable {
+    enum Kind: String, Codable { case daily, weekdays, everyN }
+    var kind: Kind = .daily
+    /// Номера дней как в Calendar: 1 — воскресенье, 2 — понедельник … 7 — суббота.
+    var weekdays: Set<Int> = [2, 4, 6]
+    var interval: Int = 2
+
+    static let weekdayOrder = [2, 3, 4, 5, 6, 7, 1]
+    static let weekdayNames = [2: "Пн", 3: "Вт", 4: "Ср", 5: "Чт", 6: "Пт", 7: "Сб", 1: "Вс"]
+}
+
+extension Habit {
+    /// Старые сохранения без поля schedule читаются как «каждый день».
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        name = try c.decode(String.self, forKey: .name)
+        emoji = try c.decode(String.self, forKey: .emoji)
+        days = try c.decodeIfPresent(Set<String>.self, forKey: .days) ?? []
+        schedule = try c.decodeIfPresent(Schedule.self, forKey: .schedule) ?? Schedule()
+    }
 }
 
 enum DayKey {
@@ -30,32 +58,79 @@ enum DayKey {
 extension Habit {
     func isDone(on date: Date = Date()) -> Bool { days.contains(DayKey.key(date)) }
 
-    /// Текущий стрик: подряд идущие дни до сегодня. Если сегодня ещё не отмечено, считаем от вчера.
-    var currentStreak: Int {
+    private var sortedDates: [Date] {
+        days.compactMap { DayKey.formatter.date(from: $0) }.sorted()
+    }
+
+    /// Цепочка не рвётся между датами a и b (a раньше b), если не пропущено ничего обязательное.
+    /// Для сегодняшнего дня без отметки b = сегодня: пока срок не вышел, стрик жив.
+    private func continues(_ a: Date, _ b: Date) -> Bool {
         let cal = Calendar.current
-        var d = Date()
-        if !days.contains(DayKey.key(d)) {
-            d = cal.date(byAdding: .day, value: -1, to: d)!
+        let gap = cal.dateComponents([.day], from: cal.startOfDay(for: a), to: cal.startOfDay(for: b)).day ?? 0
+        switch schedule.kind {
+        case .daily:
+            return gap <= 1
+        case .everyN:
+            return gap <= max(schedule.interval, 1)
+        case .weekdays:
+            if gap <= 1 { return true }
+            if schedule.weekdays.isEmpty { return false }
+            for i in 1..<gap {
+                guard let d = cal.date(byAdding: .day, value: i, to: a) else { continue }
+                if schedule.weekdays.contains(cal.component(.weekday, from: d)) { return false }
+            }
+            return true
         }
-        var n = 0
-        while days.contains(DayKey.key(d)) {
+    }
+
+    /// Текущая серия отметок. Не рвётся, пока вы укладываетесь в периодичность.
+    var currentStreak: Int {
+        let dates = sortedDates
+        guard let last = dates.last, continues(last, Date()) else { return 0 }
+        var n = 1
+        var i = dates.count - 1
+        while i > 0, continues(dates[i - 1], dates[i]) {
             n += 1
-            d = cal.date(byAdding: .day, value: -1, to: d)!
+            i -= 1
         }
         return n
     }
 
     var bestStreak: Int {
-        let cal = Calendar(identifier: .gregorian)
-        let dates = days.compactMap { DayKey.formatter.date(from: $0) }.sorted()
         var best = 0, cur = 0
         var prev: Date?
-        for d in dates {
-            if let p = prev, cal.date(byAdding: .day, value: 1, to: p) == d { cur += 1 } else { cur = 1 }
+        for d in sortedDates {
+            if let p = prev, continues(p, d) { cur += 1 } else { cur = 1 }
             best = max(best, cur)
             prev = d
         }
         return best
+    }
+
+    /// Подпись под числом: «дней» для ежедневных, «раз» для остальных.
+    func unit(_ n: Int) -> String {
+        schedule.kind == .daily ? daysWord(n) : timesWord(n)
+    }
+
+    var scheduleText: String {
+        switch schedule.kind {
+        case .daily: return "Каждый день"
+        case .everyN: return "Раз в \(schedule.interval) \(daysWord(schedule.interval))"
+        case .weekdays:
+            let names = Schedule.weekdayOrder.filter { schedule.weekdays.contains($0) }
+                .compactMap { Schedule.weekdayNames[$0] }
+            return names.isEmpty ? "Каждый день" : names.joined(separator: " ")
+        }
+    }
+}
+
+/// «1 раз», «2 раза», «5 раз».
+func timesWord(_ n: Int) -> String {
+    let m100 = n % 100, m10 = n % 10
+    if (11...14).contains(m100) { return "раз" }
+    switch m10 {
+    case 2, 3, 4: return "раза"
+    default: return "раз"
     }
 }
 

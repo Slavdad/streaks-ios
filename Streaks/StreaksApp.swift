@@ -22,8 +22,17 @@ final class HabitViewModel: ObservableObject {
 
     func reload() { habits = HabitStorage.load() }
 
-    func add(name: String, emoji: String) {
-        habits.append(Habit(name: name, emoji: emoji.isEmpty ? "🔥" : emoji))
+    func add(name: String, emoji: String, schedule: Schedule = Schedule()) {
+        habits.append(Habit(name: name, emoji: emoji.isEmpty ? "🔥" : emoji, schedule: schedule))
+        HabitStorage.save(habits)
+    }
+
+    /// Меняет название, эмодзи и периодичность. Отметки остаются как были.
+    func update(id: UUID, name: String, emoji: String, schedule: Schedule) {
+        guard let i = habits.firstIndex(where: { $0.id == id }) else { return }
+        habits[i].name = name
+        habits[i].emoji = emoji.isEmpty ? "🔥" : emoji
+        habits[i].schedule = schedule
         HabitStorage.save(habits)
     }
 
@@ -37,7 +46,7 @@ final class HabitViewModel: ObservableObject {
             UIImpactFeedbackGenerator(style: .light).impactOccurred() // отмену отметки не празднуем
             return
         }
-        let c = Celebration.make(streak: updated.currentStreak)
+        let c = Celebration.make(streak: updated.currentStreak, unit: updated.unit(updated.currentStreak))
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         if c.milestone { UIImpactFeedbackGenerator(style: .heavy).impactOccurred() }
         withAnimation { celebration = c }

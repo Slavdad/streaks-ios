@@ -6,8 +6,9 @@ struct Celebration: Identifiable, Equatable {
     let streak: Int
     let milestone: Bool
     let phrase: String
+    let unit: String
 
-    static func make(streak: Int) -> Celebration {
+    static func make(streak: Int, unit: String) -> Celebration {
         let milestone = Milestones.all.contains(streak)
         let phrase: String
         if milestone {
@@ -22,7 +23,7 @@ struct Celebration: Identifiable, Equatable {
             phrase = ["Так держать!", "Ещё один день в копилке", "Огонь не гаснет",
                       "Вы в ударе", "Дисциплина побеждает", "Маленький шаг, большой результат"].randomElement()!
         }
-        return Celebration(streak: streak, milestone: milestone, phrase: phrase)
+        return Celebration(streak: streak, milestone: milestone, phrase: phrase, unit: unit)
     }
 }
 
@@ -50,7 +51,7 @@ struct CelebrationOverlay: View {
                     .font(.system(size: 88, weight: .black, design: .rounded))
                     .foregroundStyle(.orange)
                     .contentTransition(.numericText(value: Double(shown)))
-                Text("\(daysWord(celebration.streak)) подряд")
+                Text("\(celebration.unit) подряд")
                     .font(.title3.bold())
                 Text(celebration.phrase)
                     .font(.subheadline).foregroundStyle(.secondary)

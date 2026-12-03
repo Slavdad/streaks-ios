@@ -85,7 +85,7 @@ struct StreaksWidgetView: View {
                                     .font(.system(size: 22, weight: .black, design: .rounded))
                                     .foregroundStyle(.orange)
                                     .contentTransition(.numericText(value: Double(habit.currentStreak)))
-                                Text(daysWord(habit.currentStreak)).font(.caption2).foregroundStyle(.secondary)
+                                Text(habit.unit(habit.currentStreak)).font(.caption2).foregroundStyle(.secondary)
                                 if done {
                                     Text(milestone ? "🏆 веха!" : "🔥").font(.caption2.bold())
                                         .foregroundStyle(.orange)
@@ -128,7 +128,7 @@ struct StreaksWidgetView: View {
                         .font(.system(size: small ? 38 : 46, weight: .black, design: .rounded))
                         .contentTransition(.numericText(value: Double(main.currentStreak)))
                     if !small {
-                        Text("\(daysWord(main.currentStreak)) · \(main.name)")
+                        Text("\(main.unit(main.currentStreak)) · \(main.name)")
                             .font(.footnote).padding(.leading, 2)
                     }
                 }
