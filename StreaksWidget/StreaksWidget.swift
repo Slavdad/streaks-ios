@@ -49,8 +49,10 @@ struct StreaksWidgetView: View {
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(items) { habit in
+                    let done = habit.isDone()
+                    let milestone = done && Milestones.all.contains(habit.currentStreak)
                     HStack(spacing: 8) {
-                        Text(habit.emoji)
+                        Text(milestone ? "🎉" : habit.emoji)
                         VStack(alignment: .leading, spacing: 2) {
                             if family != .systemSmall { Text(habit.name).font(.subheadline).lineLimit(1) }
                             HStack(alignment: .firstTextBaseline, spacing: 3) {
@@ -59,6 +61,10 @@ struct StreaksWidgetView: View {
                                     .foregroundStyle(.orange)
                                     .contentTransition(.numericText(value: Double(habit.currentStreak)))
                                 Text(daysWord(habit.currentStreak)).font(.caption2).foregroundStyle(.secondary)
+                                if done {
+                                    Text(milestone ? "🏆 веха!" : "🔥").font(.caption2.bold())
+                                        .foregroundStyle(.orange)
+                                }
                             }
                             ProgressView(value: habit.progress).tint(.orange)
                         }
@@ -67,9 +73,13 @@ struct StreaksWidgetView: View {
                             Image(systemName: habit.isDone() ? "checkmark.circle.fill" : "circle")
                                 .font(.title2)
                                 .foregroundStyle(habit.isDone() ? .orange : .secondary)
+                                .contentTransition(.symbolEffect(.replace))
                         }
                         .buttonStyle(.plain)
                     }
+                    .padding(.horizontal, 8).padding(.vertical, 4)
+                    .background(done ? Color.orange.opacity(milestone ? 0.35 : 0.2) : Color.clear,
+                                in: RoundedRectangle(cornerRadius: 12))
                 }
                 Spacer(minLength: 0)
             }
