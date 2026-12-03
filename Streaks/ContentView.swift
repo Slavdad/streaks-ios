@@ -36,6 +36,15 @@ struct ContentView: View {
                     Button { showAdd = true } label: { Image(systemName: "plus") }
                 }
             }
+            .overlay {
+                if let c = store.celebration {
+                    CelebrationOverlay(celebration: c) {
+                        withAnimation { store.celebration = nil }
+                    }
+                    .id(c.id)
+                    .transition(.opacity)
+                }
+            }
             .sheet(isPresented: $showAdd) { AddHabitView() }
             .sheet(isPresented: $showBackup) { BackupView() }
             .sheet(isPresented: $showBG) { WidgetBackgroundView() }
@@ -104,10 +113,13 @@ struct StreakRing: View {
                 .trim(from: 0, to: max(progress, 0.02))
                 .stroke(Color.orange, style: StrokeStyle(lineWidth: size * 0.11, lineCap: .round))
                 .rotationEffect(.degrees(-90))
+                .animation(.easeOut(duration: 0.6), value: progress)
             VStack(spacing: -2) {
                 Text("\(streak)")
                     .font(.system(size: size * 0.36, weight: .black, design: .rounded))
                     .minimumScaleFactor(0.6)
+                    .contentTransition(.numericText(value: Double(streak)))
+                    .animation(.spring(response: 0.5, dampingFraction: 0.7), value: streak)
                 Text(daysWord(streak))
                     .font(.system(size: size * 0.16))
                     .foregroundStyle(.secondary)
@@ -133,11 +145,11 @@ struct HabitRow: View {
             Spacer(minLength: 0)
             Button {
                 store.toggle(habit)
-                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-            } label: {
+                            } label: {
                 Image(systemName: habit.isDone() ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 34))
                     .foregroundStyle(habit.isDone() ? .orange : .secondary)
+                    .symbolEffect(.bounce, value: habit.isDone())
             }
             .buttonStyle(.plain)
         }
@@ -206,8 +218,7 @@ struct HabitDetailView: View {
 
                     Button {
                         store.toggle(habit)
-                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                    } label: {
+                                            } label: {
                         Label(habit.isDone() ? "Сегодня выполнено" : "Отметить сегодня",
                               systemImage: habit.isDone() ? "checkmark.circle.fill" : "circle")
                             .font(.headline).frame(maxWidth: .infinity).padding()

@@ -57,6 +57,7 @@ struct StreaksWidgetView: View {
                                 Text("\(habit.currentStreak)")
                                     .font(.system(size: 22, weight: .black, design: .rounded))
                                     .foregroundStyle(.orange)
+                                    .contentTransition(.numericText(value: Double(habit.currentStreak)))
                                 Text(daysWord(habit.currentStreak)).font(.caption2).foregroundStyle(.secondary)
                             }
                             ProgressView(value: habit.progress).tint(.orange)

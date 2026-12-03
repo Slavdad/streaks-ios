@@ -18,6 +18,7 @@ struct StreaksApp: App {
 
 final class HabitViewModel: ObservableObject {
     @Published var habits: [Habit] = HabitStorage.load()
+    @Published var celebration: Celebration?
 
     func reload() { habits = HabitStorage.load() }
 
@@ -27,8 +28,19 @@ final class HabitViewModel: ObservableObject {
     }
 
     func toggle(_ habit: Habit) {
-        HabitStorage.toggle(id: habit.id)
-        reload()
+        let wasDone = habit.isDone()
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) {
+            HabitStorage.toggle(id: habit.id)
+            reload()
+        }
+        guard !wasDone, let updated = habits.first(where: { $0.id == habit.id }) else {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred() // отмену отметки не празднуем
+            return
+        }
+        let c = Celebration.make(streak: updated.currentStreak)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        if c.milestone { UIImpactFeedbackGenerator(style: .heavy).impactOccurred() }
+        withAnimation { celebration = c }
     }
 
     func delete(at offsets: IndexSet) {
