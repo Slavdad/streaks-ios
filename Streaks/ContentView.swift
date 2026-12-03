@@ -1,9 +1,11 @@
 import SwiftUI
+import PhotosUI
 
 struct ContentView: View {
     @EnvironmentObject var store: HabitViewModel
     @State private var showAdd = false
     @State private var showBackup = false
+    @State private var showBG = false
 
     var body: some View {
         NavigationStack {
@@ -26,8 +28,9 @@ struct ContentView: View {
             }
             .navigationTitle("Стрики")
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItemGroup(placement: .topBarLeading) {
                     Button { showBackup = true } label: { Image(systemName: "externaldrive") }
+                    Button { showBG = true } label: { Image(systemName: "photo") }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showAdd = true } label: { Image(systemName: "plus") }
@@ -35,6 +38,55 @@ struct ContentView: View {
             }
             .sheet(isPresented: $showAdd) { AddHabitView() }
             .sheet(isPresented: $showBackup) { BackupView() }
+            .sheet(isPresented: $showBG) { WidgetBackgroundView() }
+        }
+    }
+}
+
+struct WidgetBackgroundView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var item: PhotosPickerItem?
+    @State private var preview: UIImage? = WidgetBackground.load()
+    @State private var dim = WidgetBackground.dim
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Картинка на фоне виджета") {
+                    if let preview {
+                        Image(uiImage: preview)
+                            .resizable().scaledToFill()
+                            .frame(height: 150)
+                            .overlay(Color.black.opacity(dim))
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                    }
+                    PhotosPicker(selection: $item, matching: .images) {
+                        Label("Выбрать фото", systemImage: "photo")
+                    }
+                    if preview != nil {
+                        Button("Убрать фон", role: .destructive) {
+                            WidgetBackground.remove()
+                            preview = nil
+                        }
+                    }
+                }
+                Section("Затемнение (чтобы текст читался)") {
+                    Slider(value: $dim, in: 0...0.8) { editing in
+                        if !editing { WidgetBackground.dim = dim }
+                    }
+                }
+            }
+            .navigationTitle("Фон виджета")
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Закрыть") { dismiss() } } }
+            .onChange(of: item) { _, new in
+                Task {
+                    if let data = try? await new?.loadTransferable(type: Data.self),
+                       let img = UIImage(data: data) {
+                        WidgetBackground.save(img)
+                        preview = WidgetBackground.load()
+                    }
+                }
+            }
         }
     }
 }

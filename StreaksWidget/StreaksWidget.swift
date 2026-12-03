@@ -5,6 +5,8 @@ import AppIntents
 struct StreakEntry: TimelineEntry {
     let date: Date
     let habits: [Habit]
+    var background: UIImage? = nil
+    var dim: Double = 0.35
 }
 
 struct Provider: TimelineProvider {
@@ -13,11 +15,13 @@ struct Provider: TimelineProvider {
     }
 
     func getSnapshot(in context: Context, completion: @escaping (StreakEntry) -> Void) {
-        completion(StreakEntry(date: Date(), habits: HabitStorage.load()))
+        completion(StreakEntry(date: Date(), habits: HabitStorage.load(),
+                               background: WidgetBackground.load(), dim: WidgetBackground.dim))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<StreakEntry>) -> Void) {
-        let entry = StreakEntry(date: Date(), habits: HabitStorage.load())
+        let entry = StreakEntry(date: Date(), habits: HabitStorage.load(),
+                                background: WidgetBackground.load(), dim: WidgetBackground.dim)
         // Обновляем сразу после полуночи, чтобы кружки сбросились на новый день.
         let nextMidnight = Calendar.current.startOfDay(for: Date()).addingTimeInterval(86_400 + 60)
         completion(Timeline(entries: [entry], policy: .after(nextMidnight)))
@@ -26,9 +30,16 @@ struct Provider: TimelineProvider {
 
 struct StreaksWidgetView: View {
     @Environment(\.widgetFamily) var family
+    @Environment(\.colorScheme) var scheme
     let entry: StreakEntry
 
     var body: some View {
+        // На картинке текст всегда светлый.
+        content.environment(\.colorScheme, entry.background == nil ? scheme : .dark)
+    }
+
+    @ViewBuilder
+    private var content: some View {
         let limit = family == .systemSmall ? 2 : 3
         let items = Array(entry.habits.prefix(limit))
 
@@ -70,7 +81,16 @@ struct StreaksWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "StreaksWidget", provider: Provider()) { entry in
             StreaksWidgetView(entry: entry)
-                .containerBackground(.fill.tertiary, for: .widget)
+                .containerBackground(for: .widget) {
+                    if let img = entry.background {
+                        ZStack {
+                            Image(uiImage: img).resizable().scaledToFill()
+                            Color.black.opacity(entry.dim)
+                        }
+                    } else {
+                        Rectangle().fill(.fill.tertiary)
+                    }
+                }
         }
         .configurationDisplayName("Streaks")
         .description("Отмечайте привычки прямо с экрана.")
