@@ -57,6 +57,7 @@ struct WidgetBackgroundView: View {
     @State private var item: PhotosPickerItem?
     @State private var preview: UIImage? = WidgetBackground.load()
     @State private var dim = WidgetBackground.dim
+    @State private var focus = WidgetBackground.focus
 
     var body: some View {
         NavigationStack {
@@ -77,6 +78,11 @@ struct WidgetBackgroundView: View {
                             WidgetBackground.remove()
                             preview = nil
                         }
+                    }
+                }
+                Section("Положение в маленьком виджете (слева направо)") {
+                    Slider(value: $focus, in: 0...1) { editing in
+                        if !editing { WidgetBackground.focus = focus }
                     }
                 }
                 Section("Затемнение (чтобы текст читался)") {

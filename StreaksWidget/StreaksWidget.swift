@@ -6,7 +6,28 @@ struct StreakEntry: TimelineEntry {
     let date: Date
     let habits: [Habit]
     var background: UIImage? = nil
-    var dim: Double = 0.35
+    var dim: Double = 0.0
+    var focus: Double = 0.85
+}
+
+/// Картинка на весь виджет; focus двигает обрезку по горизонтали, чтобы нужный объект остался в кадре.
+struct FocusedImage: View {
+    let image: UIImage
+    let focus: Double
+
+    var body: some View {
+        GeometryReader { geo in
+            let scale = max(geo.size.width / image.size.width, geo.size.height / image.size.height)
+            let w = image.size.width * scale
+            let h = image.size.height * scale
+            Image(uiImage: image)
+                .resizable()
+                .frame(width: w, height: h)
+                .offset(x: -(w - geo.size.width) * focus, y: -(h - geo.size.height) / 2)
+                .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+                .clipped()
+        }
+    }
 }
 
 struct Provider: TimelineProvider {
@@ -16,12 +37,14 @@ struct Provider: TimelineProvider {
 
     func getSnapshot(in context: Context, completion: @escaping (StreakEntry) -> Void) {
         completion(StreakEntry(date: Date(), habits: HabitStorage.load(),
-                               background: WidgetBackground.load(), dim: WidgetBackground.dim))
+                               background: WidgetBackground.load(), dim: WidgetBackground.dim,
+                                focus: WidgetBackground.focus))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<StreakEntry>) -> Void) {
         let entry = StreakEntry(date: Date(), habits: HabitStorage.load(),
-                                background: WidgetBackground.load(), dim: WidgetBackground.dim)
+                                background: WidgetBackground.load(), dim: WidgetBackground.dim,
+                                focus: WidgetBackground.focus)
         // Обновляем сразу после полуночи, чтобы кружки сбросились на новый день.
         let nextMidnight = Calendar.current.startOfDay(for: Date()).addingTimeInterval(86_400 + 60)
         completion(Timeline(entries: [entry], policy: .after(nextMidnight)))
@@ -46,6 +69,8 @@ struct StreaksWidgetView: View {
         if items.isEmpty {
             Text("Добавьте привычку в приложении")
                 .font(.footnote).multilineTextAlignment(.center)
+        } else if entry.background != nil {
+            photoLayout(items: items)
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(items) { habit in
@@ -85,6 +110,52 @@ struct StreaksWidgetView: View {
             }
         }
     }
+
+    /// Вариант «Число в углу»: минимум текста, картинка остаётся видна.
+    /// Нажатие на число или на привычку внизу отмечает день.
+    private func photoLayout(items: [Habit]) -> some View {
+        let main = items[0]
+        let others = Array(items.dropFirst().prefix(2))
+        let small = family == .systemSmall
+        return VStack(alignment: .leading, spacing: 0) {
+            Button(intent: ToggleHabitIntent(habitID: main.id.uuidString)) {
+                HStack(spacing: 4) {
+                    Image(systemName: main.isDone() ? "flame.fill" : "flame")
+                        .font(.system(size: small ? 22 : 26))
+                        .foregroundStyle(main.isDone() ? Color.orange : Color.white.opacity(0.9))
+                        .contentTransition(.symbolEffect(.replace))
+                    Text("\(main.currentStreak)")
+                        .font(.system(size: small ? 38 : 46, weight: .black, design: .rounded))
+                        .contentTransition(.numericText(value: Double(main.currentStreak)))
+                    if !small {
+                        Text("\(daysWord(main.currentStreak)) · \(main.name)")
+                            .font(.footnote).padding(.leading, 2)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            Spacer(minLength: 0)
+            if small {
+                Text(main.name).font(.caption)
+            } else {
+                HStack(spacing: 14) {
+                    ForEach(others) { h in
+                        Button(intent: ToggleHabitIntent(habitID: h.id.uuidString)) {
+                            HStack(spacing: 4) {
+                                Text("\(h.name) \(h.currentStreak)")
+                                if h.isDone() { Image(systemName: "checkmark.circle.fill").foregroundStyle(.orange) }
+                            }
+                            .font(.footnote)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .foregroundStyle(.white)
+        .shadow(color: .black.opacity(0.7), radius: 3, y: 1)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
 }
 
 @main
@@ -95,7 +166,7 @@ struct StreaksWidget: Widget {
                 .containerBackground(for: .widget) {
                     if let img = entry.background {
                         ZStack {
-                            Image(uiImage: img).resizable().scaledToFill()
+                            FocusedImage(image: img, focus: entry.focus)
                             Color.black.opacity(entry.dim)
                         }
                     } else {

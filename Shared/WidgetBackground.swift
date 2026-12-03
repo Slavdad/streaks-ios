@@ -34,11 +34,20 @@ enum WidgetBackground {
         return UIImage(data: data)
     }
 
-    /// Затемнение картинки 0...0.8, чтобы текст читался.
+    /// Затемнение картинки 0...0.8. По умолчанию выключено, чтобы картинка была видна.
     static var dim: Double {
-        get { HabitStorage.defaults.object(forKey: "bgDim") as? Double ?? 0.35 }
+        get { HabitStorage.defaults.object(forKey: "bgDim") as? Double ?? 0.0 }
         set {
             HabitStorage.defaults.set(newValue, forKey: "bgDim")
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+    }
+
+    /// Положение картинки по горизонтали: 0 — левый край, 1 — правый (для узких виджетов).
+    static var focus: Double {
+        get { HabitStorage.defaults.object(forKey: "bgFocus") as? Double ?? 0.85 }
+        set {
+            HabitStorage.defaults.set(newValue, forKey: "bgFocus")
             WidgetCenter.shared.reloadAllTimelines()
         }
     }
